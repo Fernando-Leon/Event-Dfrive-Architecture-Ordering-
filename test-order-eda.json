@@ -1,0 +1,16 @@
+{
+  "userName": "testuser",
+  "totalPrice": 599.99,
+  "firstName": "Carlos",
+  "lastName": "Mendoza",
+  "emailAddress": "carlos@example.com",
+  "addressLine": "Boulevard Insurgentes 789",
+  "country": "Mexico",
+  "state": "Nuevo León",
+  "zipCode": "64000",
+  "cardName": "Carlos Mendoza",
+  "cardNumber": "4532015112830366",
+  "expiration": "08/27",
+  "cvv": "789",
+  "paymentMethod": 1
+}

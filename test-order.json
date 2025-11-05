@@ -1,0 +1,16 @@
+{
+  "userName": "testuser",
+  "totalPrice": 150.75,
+  "firstName": "Fernando",
+  "lastName": "Rodriguez",
+  "emailAddress": "fernando@example.com",
+  "addressLine": "Avenida Principal 123",
+  "country": "Mexico",
+  "state": "CDMX",
+  "zipCode": "01234",
+  "cardName": "Fernando Rodriguez",
+  "cardNumber": "4111111111111111",
+  "expiration": "12/25",
+  "cvv": "123",
+  "paymentMethod": 1
+}

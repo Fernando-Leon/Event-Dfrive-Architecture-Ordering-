@@ -1,0 +1,115 @@
+services:
+  # RabbitMQ Message Broker
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: ordering-rabbitmq
+    ports:
+      - "5672:5672"   # AMQP port
+      - "15672:15672" # Management UI
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    networks:
+      - ordering-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # SQL Server Database
+  sqlserver:
+    image: mcr.microsoft.com/azure-sql-edge:latest
+    container_name: ordering-sqlserver
+    environment:
+      SA_PASSWORD: "YourStrong@Passw0rd"
+      ACCEPT_EULA: "Y"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - ordering-network
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P YourStrong@Passw0rd -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Ordering API
+  ordering-api:
+    build:
+      context: .
+      dockerfile: Ordering.Api/Dockerfile
+    container_name: ordering-api
+    ports:
+      - "5000:5000"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_URLS=http://+:5000
+      - ConnectionStrings__OrderingConnectionString=Server=sqlserver;Database=OrderingDb;User Id=sa;Password=YourStrong@Passw0rd;TrustServerCertificate=True
+      - RabbitMQ__Host=rabbitmq
+      - RabbitMQ__Port=5672
+      - RabbitMQ__Username=guest
+      - RabbitMQ__Password=guest
+      - RabbitMQ__ExchangeName=orders-exchange
+      - RabbitMQ__QueueName=orders-queue
+      - EmailSettings__ApiKey=${API_KEY}
+      - EmailSettings__FromAddress=leon.monroy.fernando@gmail.com
+      - EmailSettings__FromName=Fernando Leon - Ordering System
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - ordering-network
+    restart: on-failure
+
+  # Ordering Consumer (Event-Driven)
+  ordering-consumer:
+    build:
+      context: .
+      dockerfile: Ordering.Consumer/Dockerfile
+    container_name: ordering-consumer
+    environment:
+      - RabbitMQ__Host=rabbitmq
+      - RabbitMQ__Port=5672
+      - RabbitMQ__Username=guest
+      - RabbitMQ__Password=guest
+      - RabbitMQ__QueueName=orders-queue
+      - RabbitMQ__ExchangeName=orders-exchange
+      - RabbitMQ__RoutingKey=order.*
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks:
+      - ordering-network
+    restart: on-failure
+
+  # Next.js Frontend
+  ordering-web:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: ordering-web
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1
+      - API_URL=http://ordering-api:5000/api/v1
+    depends_on:
+      - ordering-api
+    networks:
+      - ordering-network
+    restart: on-failure
+
+networks:
+  ordering-network:
+    driver: bridge
+
+volumes:
+  rabbitmq_data:
+  sqlserver_data:
